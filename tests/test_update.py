@@ -113,4 +113,4 @@ def test_config_requires_fingerprint_and_never_logs_token(monkeypatch, tmp_path,
     assert main.main() == 1
     captured = capsys.readouterr()
     assert "mock-sensitive-token" not in captured.err
-    assert "ValueError" in captured.err
+    assert "ValidationError" in captured.err

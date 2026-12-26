@@ -2,13 +2,15 @@ from urllib.parse import quote
 
 import requests
 
+from settings.settings import CLOUDFLARE_API_URL
+
 
 class CloudflareClient:
     """Read and update one configured Cloudflare zone ruleset."""
 
     def __init__(self, session: requests.Session, zone_id: str, ruleset: str, token: str):
         self.session = session
-        self.url = f"https://api.cloudflare.com/client/v4/zones/{quote(zone_id, safe='')}/rulesets/{quote(ruleset, safe='')}"
+        self.url = f"{CLOUDFLARE_API_URL}/zones/{quote(zone_id, safe='')}/rulesets/{quote(ruleset, safe='')}"
         self.headers = {"Authorization": f"Bearer {token}"}
 
     def _request(self, method: str, path: str = "", **kwargs) -> dict:

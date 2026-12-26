@@ -32,7 +32,8 @@ def managed_rule():
 
 
 @pytest.fixture
-def settings(managed_rule):
+def settings(managed_rule, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
     masked = managed_rule["expression"].replace("8.8.8.8", "<wan>")
     fingerprint = hashlib.sha256(f"{managed_rule['id']}:{masked}".encode()).hexdigest()
-    return Settings("test-zone", "test-ruleset", "mock-token", fingerprint)
+    return Settings(zone_id="test-zone", ruleset="test-ruleset", token="mock-token", expected_fingerprint=fingerprint)

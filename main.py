@@ -9,7 +9,7 @@ from settings.settings import Settings
 
 
 def update_wan(settings: Settings, session: requests.Session) -> bool:
-    cloudflare = CloudflareClient(session, settings.zone_id, settings.ruleset, settings.token)
+    cloudflare = CloudflareClient(session, settings.zone_id, settings.ruleset, settings.token.get_secret_value())
     rule, slot = managed_slot(cloudflare.get_rules(), settings.expected_fingerprint)
     address = fetch_public_ipv4(session, PRIMARY_URL)
     if slot.group() == str(address):
@@ -27,7 +27,7 @@ def update_wan(settings: Settings, session: requests.Session) -> bool:
 def main() -> int:
     try:
         with requests.Session() as session:
-            updated = update_wan(Settings.from_environment(), session)
+            updated = update_wan(Settings(), session)
     except (requests.RequestException, KeyError, TypeError, ValueError, RuntimeError) as error:
         # HTTP errors and configuration values can contain sensitive data.
         print(f"WAF check failed ({type(error).__name__}).", file=sys.stderr)

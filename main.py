@@ -1,34 +1,40 @@
-import re
-from typing import Any
+import sys
 
-from cf import Cloudflare
-from logger import logger
+import requests
 
-cf = Cloudflare()
+from clients.cf import CloudflareClient
+from clients.public_ip import PRIMARY_URL, SECONDARY_URL, fetch_public_ipv4
+from rules import managed_slot, update_payload
+from settings.settings import Settings
 
-def update_ip(rule: Any) -> None:
-        my_ip = cf.get_my_ip()
-        ip = re.findall( r'[0-9]+(?:\.[0-9]+){3}', rule['expression'])
-        if not ip:
-            logger.error(f"Rule does not contain IP: {rule['description']}")
-            return
 
-        new_ip = rule['expression'].replace(ip[0], my_ip)
-        print(ip)
-        print(new_ip)
-        if new_ip == my_ip:
-            logger.info(f"Rule {rule['description']} matched IP: {ip[0]}, skipping")
+def update_wan(settings: Settings, session: requests.Session) -> bool:
+    cloudflare = CloudflareClient(session, settings.zone_id, settings.ruleset, settings.token)
+    rule, slot = managed_slot(cloudflare.get_rules(), settings.expected_fingerprint)
+    address = fetch_public_ipv4(session, PRIMARY_URL)
+    if slot.group() == str(address):
+        return False
+    if fetch_public_ipv4(session, SECONDARY_URL) != address:
+        raise ValueError("Public address checks disagree")
 
-        cf.update_ip_cf_waf_rule(
-                        rule_id=rule['id'],
-                        description=rule['description'],
-                        expression=new_ip)
-        logger.info(f"IP Address for Rule: {rule['description']} updated from {ip[0]} to {my_ip}")
+    cloudflare.update_rule(rule["id"], update_payload(rule, slot, address))
+    _, verified = managed_slot(cloudflare.get_rules(), settings.expected_fingerprint)
+    if verified.group() != str(address):
+        raise RuntimeError("WAF read-back did not confirm the update")
+    return True
 
-def main() -> None:
-    rules = cf.get_cf_waf_rules()
-    for rule in rules['result']['rules']:
-        update_ip(rule)
+
+def main() -> int:
+    try:
+        with requests.Session() as session:
+            updated = update_wan(Settings.from_environment(), session)
+    except (requests.RequestException, KeyError, TypeError, ValueError, RuntimeError) as error:
+        # HTTP errors and configuration values can contain sensitive data.
+        print(f"WAF check failed ({type(error).__name__}).", file=sys.stderr)
+        return 1
+    print("Updated and verified WAN address." if updated else "Verified WAN address. No change required.")
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

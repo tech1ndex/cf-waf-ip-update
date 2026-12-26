@@ -1,0 +1,9 @@
+*
+!Dockerfile
+!requirements.txt
+!main.py
+!rules.py
+!clients/
+!clients/*.py
+!settings/
+!settings/*.py

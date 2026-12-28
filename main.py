@@ -4,7 +4,7 @@ import requests
 
 from clients.cf import CloudflareClient
 from clients.public_ip import PRIMARY_URL, SECONDARY_URL, fetch_public_ipv4
-from rate_limit import reconcile_keycloak_rate_limit
+from rate_limit import reconcile_rate_limit
 from rules import managed_slot, update_payload
 from settings.settings import Settings
 
@@ -36,9 +36,17 @@ def main() -> int:
             except (requests.RequestException, KeyError, TypeError, ValueError, RuntimeError) as error:
                 print(f"WAN check failed ({type(error).__name__}).", file=sys.stderr)
                 failed = True
-            result = reconcile_keycloak_rate_limit(settings, session)
-            if result:
-                print(result)
+            for zone in settings.rate_limit_zones:
+                for rule in zone.rules:
+                    try:
+                        result = reconcile_rate_limit(settings, session, zone, rule)
+                        print(f"{zone.domain} ({rule.rule_id}): {result}")
+                    except (requests.RequestException, KeyError, TypeError, ValueError, RuntimeError) as error:
+                        print(
+                            f"{zone.domain} ({rule.rule_id}): rate-limit check failed ({type(error).__name__}).",
+                            file=sys.stderr,
+                        )
+                        failed = True
     except (requests.RequestException, KeyError, TypeError, ValueError, RuntimeError) as error:
         # HTTP errors and configuration values can contain sensitive data.
         print(f"WAF check failed ({type(error).__name__}).", file=sys.stderr)

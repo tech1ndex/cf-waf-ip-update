@@ -25,23 +25,37 @@ python main.py
 
 To run tests, install pytest and use `python -m pytest`. Tests use mocked HTTP responses and block real network calls.
 
-### Adopt the existing Keycloak rate limit
+### Adopt existing rate limits by zone
 
-Set `KEYCLOAK_RATE_LIMIT_ZONE_ID` to the Cloudflare zone ID for
-`tech1ndex.dev` and `KEYCLOAK_RATE_LIMIT_RULE_ID` to the rule ID from the zone's
-`http_ratelimit` entry point and `KEYCLOAK_RATE_LIMIT_EXPRESSION` to the
-exact saved Cloudflare expression. The expression must match only
-`keycloak.tech1ndex.dev` and the exact path
-`/realms/tech1ndex/login-actions/authenticate`, optionally with a POST
-condition. Use `KEYCLOAK_RATE_LIMIT_TOKEN` for a dedicated zone-scoped credential.
-If omitted, the updater uses the existing `TOKEN`. Verify that credential
-has WAF read access for dry runs and WAF edit access before enabling writes
-on `tech1ndex.dev`. `ZONE_ID` continues to select the WAN rule's zone.
+Set `RATE_LIMIT_ZONES` to a JSON array. Each zone has its own list of rules.
+For the first deployment, use this configuration with the actual Cloudflare
+zone ID, rule ID and exact saved expression:
 
-The updater checks the existing rule and reports any needed change by default.
-After confirming the rule and dry-run result, set
-`KEYCLOAK_RATE_LIMIT_DRY_RUN=false` to reconcile it to 10 requests per
-10 seconds per IP and a 10-second block. The updater preserves its enabled
-status, match expression and position. A missing rule fails the check.
-Leaving the rate-limit settings unset keeps the existing WAN-only behavior. The dry-run
-switch applies to rate limits only.
+```json
+[
+  {
+    "domain": "tech1ndex.dev",
+    "zone_id": "<tech1ndex.dev zone ID>",
+    "rules": [
+      {
+        "rule_id": "<existing Keycloak rate-limit rule ID>",
+        "expression": "(http.host eq \"keycloak.tech1ndex.dev\" and http.request.uri.path eq \"/realms/tech1ndex/login-actions/authenticate\")",
+        "requests_per_period": 10,
+        "period": 10,
+        "mitigation_timeout": 10
+      }
+    ]
+  }
+]
+```
+
+Store `RATE_LIMIT_TOKENS` in the secret manager as a JSON object keyed by zone
+ID. Verify WAF Read for dry runs and WAF Edit for applying changes in each zone.
+The existing `TOKEN` can be reused only when the rate-limit zone ID equals
+the WAN rule's `ZONE_ID`.
+
+The updater checks existing IP-based block rules and defaults to a dry run for
+rate limits. Set `RATE_LIMIT_DRY_RUN=false` to apply threshold, period and
+block duration. It preserves the match expression, enabled status and rule
+position. Missing rules and expression mismatches fail the individual check.
+Other configured rules still run. The existing WAN update remains independent.

@@ -29,6 +29,9 @@ class CloudflareClient:
             raise RuntimeError(f"Cloudflare {method} rejected the request")
         return envelope["result"]
 
+    def get_rate_limit_ruleset(self) -> dict:
+        return self._request("GET", "phases/http_ratelimit/entrypoint")
+
     def get_rules(self) -> list[dict]:
         return self._request("GET")["rules"]
 

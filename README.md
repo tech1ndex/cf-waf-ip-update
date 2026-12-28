@@ -24,3 +24,38 @@ python main.py
 ```
 
 To run tests, install pytest and use `python -m pytest`. Tests use mocked HTTP responses and block real network calls.
+
+### Adopt existing rate limits by zone
+
+Set `RATE_LIMIT_ZONES` to a JSON array. Each zone has its own list of rules.
+For the first deployment, use this configuration with the actual Cloudflare
+zone ID, rule ID and exact saved expression:
+
+```json
+[
+  {
+    "domain": "tech1ndex.dev",
+    "zone_id": "<tech1ndex.dev zone ID>",
+    "rules": [
+      {
+        "rule_id": "<existing Keycloak rate-limit rule ID>",
+        "expression": "(http.host eq \"keycloak.tech1ndex.dev\" and http.request.uri.path eq \"/realms/tech1ndex/login-actions/authenticate\")",
+        "requests_per_period": 10,
+        "period": 10,
+        "mitigation_timeout": 10
+      }
+    ]
+  }
+]
+```
+
+Store `RATE_LIMIT_TOKENS` in the secret manager as a JSON object keyed by zone
+ID. Verify WAF Read for dry runs and WAF Edit for applying changes in each zone.
+The existing `TOKEN` can be reused only when the rate-limit zone ID equals
+the WAN rule's `ZONE_ID`.
+
+The updater checks existing IP-based block rules and defaults to a dry run for
+rate limits. Set `RATE_LIMIT_DRY_RUN=false` to apply threshold, period and
+block duration. It preserves the match expression, enabled status and rule
+position. Missing rules and expression mismatches fail the individual check.
+Other configured rules still run. The existing WAN update remains independent.

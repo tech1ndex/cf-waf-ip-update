@@ -4,6 +4,7 @@ import requests
 
 from clients.cf import CloudflareClient
 from clients.public_ip import PRIMARY_URL, SECONDARY_URL, fetch_public_ipv4
+from rate_limit import reconcile_keycloak_rate_limit
 from rules import managed_slot, update_payload
 from settings.settings import Settings
 
@@ -25,15 +26,24 @@ def update_wan(settings: Settings, session: requests.Session) -> bool:
 
 
 def main() -> int:
+    failed = False
     try:
+        settings = Settings()
         with requests.Session() as session:
-            updated = update_wan(Settings(), session)
+            try:
+                updated = update_wan(settings, session)
+                print("Updated and verified WAN address." if updated else "Verified WAN address. No change required.")
+            except (requests.RequestException, KeyError, TypeError, ValueError, RuntimeError) as error:
+                print(f"WAN check failed ({type(error).__name__}).", file=sys.stderr)
+                failed = True
+            result = reconcile_keycloak_rate_limit(settings, session)
+            if result:
+                print(result)
     except (requests.RequestException, KeyError, TypeError, ValueError, RuntimeError) as error:
         # HTTP errors and configuration values can contain sensitive data.
         print(f"WAF check failed ({type(error).__name__}).", file=sys.stderr)
         return 1
-    print("Updated and verified WAN address." if updated else "Verified WAN address. No change required.")
-    return 0
+    return int(failed)
 
 
 if __name__ == "__main__":

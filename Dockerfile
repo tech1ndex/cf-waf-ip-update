@@ -10,7 +10,7 @@ RUN apt-get update \
 
 COPY requirements.txt .
 RUN python -m pip install --no-cache-dir --only-binary=:all: --require-hashes -r requirements.txt
-COPY main.py rules.py ./
+COPY main.py rules.py rate_limit.py ./
 COPY clients/ clients/
 COPY settings/ settings/
 USER 1000:1000

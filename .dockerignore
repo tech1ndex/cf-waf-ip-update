@@ -3,6 +3,7 @@
 !requirements.txt
 !main.py
 !rules.py
+!rate_limit.py
 !clients/
 !clients/*.py
 !settings/

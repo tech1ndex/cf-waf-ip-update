@@ -28,16 +28,17 @@ def _rate_limit_payload(rule: dict, expected_expression: str) -> dict:
 
 
 def reconcile_keycloak_rate_limit(settings: Settings, session: requests.Session) -> str | None:
+    zone_id = settings.keycloak_rate_limit_zone_id
     rule_id = settings.keycloak_rate_limit_rule_id
     expression = settings.keycloak_rate_limit_expression
-    if rule_id is None and expression is None:
+    if zone_id is None and rule_id is None and expression is None and settings.keycloak_rate_limit_token is None:
         return None
     clauses = {clause.strip() for clause in (expression or "").strip().removeprefix("(").removesuffix(")").split(" and ")}
-    if rule_id is None or clauses not in (REQUIRED_CLAUSES, REQUIRED_CLAUSES | {POST_CLAUSE}):
-        raise ValueError("Keycloak rule ID and a supported exact expression are required")
+    if zone_id is None or rule_id is None or clauses not in (REQUIRED_CLAUSES, REQUIRED_CLAUSES | {POST_CLAUSE}):
+        raise ValueError("Keycloak zone ID, rule ID and a supported exact expression are required")
 
-    token = settings.token.get_secret_value()
-    entrypoint = CloudflareClient(session, settings.zone_id, "", token)
+    token = (settings.keycloak_rate_limit_token or settings.token).get_secret_value()
+    entrypoint = CloudflareClient(session, zone_id, "", token)
     ruleset = entrypoint.get_rate_limit_ruleset()
     matches = [rule for rule in ruleset["rules"] if rule["id"] == rule_id]
     if len(matches) != 1:
@@ -49,7 +50,7 @@ def reconcile_keycloak_rate_limit(settings: Settings, session: requests.Session)
     if settings.keycloak_rate_limit_dry_run:
         return "Dry run: would set Keycloak rate limit to 10 requests per 10 seconds with a 10-second block."
 
-    client = CloudflareClient(session, settings.zone_id, ruleset["id"], token)
+    client = CloudflareClient(session, zone_id, ruleset["id"], token)
     client.update_rule(rule_id, payload)
     verified = next((item for item in client.get_rules() if item["id"] == rule_id), None)
     if (

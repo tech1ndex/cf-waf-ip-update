@@ -18,6 +18,8 @@ class Settings(BaseSettings):
     expected_fingerprint: str = Field(
         validation_alias="EXPECTED_RULE_FINGERPRINT", pattern=r"^[0-9a-f]{64}$"
     )
+    keycloak_rate_limit_zone_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    keycloak_rate_limit_token: SecretStr | None = Field(default=None, min_length=1)
     keycloak_rate_limit_rule_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
     keycloak_rate_limit_expression: str | None = Field(default=None, min_length=1)
     keycloak_rate_limit_dry_run: bool = True

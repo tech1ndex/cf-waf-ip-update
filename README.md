@@ -27,17 +27,21 @@ To run tests, install pytest and use `python -m pytest`. Tests use mocked HTTP r
 
 ### Adopt the existing Keycloak rate limit
 
-Set `KEYCLOAK_RATE_LIMIT_RULE_ID` to the rule ID from the zone's
+Set `KEYCLOAK_RATE_LIMIT_ZONE_ID` to the Cloudflare zone ID for
+`tech1ndex.dev` and `KEYCLOAK_RATE_LIMIT_RULE_ID` to the rule ID from the zone's
 `http_ratelimit` entry point and `KEYCLOAK_RATE_LIMIT_EXPRESSION` to the
 exact saved Cloudflare expression. The expression must match only
 `keycloak.tech1ndex.dev` and the exact path
 `/realms/tech1ndex/login-actions/authenticate`, optionally with a POST
-condition. Use a token authorized to edit the zone's rate limiting rules.
+condition. Use `KEYCLOAK_RATE_LIMIT_TOKEN` for a dedicated zone-scoped credential.
+If omitted, the updater uses the existing `TOKEN`. Verify that credential
+has WAF read access for dry runs and WAF edit access before enabling writes
+on `tech1ndex.dev`. `ZONE_ID` continues to select the WAN rule's zone.
 
 The updater checks the existing rule and reports any needed change by default.
 After confirming the rule and dry-run result, set
 `KEYCLOAK_RATE_LIMIT_DRY_RUN=false` to reconcile it to 10 requests per
 10 seconds per IP and a 10-second block. The updater preserves its enabled
 status, match expression and position. A missing rule fails the check.
-Leaving both settings unset keeps the existing WAN-only behavior. The dry-run
+Leaving the rate-limit settings unset keeps the existing WAN-only behavior. The dry-run
 switch applies to rate limits only.
